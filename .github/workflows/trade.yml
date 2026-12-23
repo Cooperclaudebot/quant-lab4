@@ -1,0 +1,46 @@
+name: Paper trader
+# Paper trading only. No broker, no keys. Runs are safe to repeat: each day is handled once.
+on:
+  schedule:            # UTC. Several tries a day, because GitHub sometimes starts scheduled jobs late or skips one.
+    - cron: '41 0 * * *'
+    - cron: '17 3 * * *'
+    - cron: '23 11 * * *'
+    - cron: '47 22 * * *'
+  workflow_dispatch:
+    inputs:
+      command: {description: 'run, stop (emergency) or resume', default: run, type: choice, options: [run, stop, resume]}
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: lab, cancel-in-progress: false}
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install -r requirements.txt
+      - name: Emergency stop or resume
+        if: github.event_name == 'workflow_dispatch' && inputs.command != 'run'
+        env: {CMD: '${{ inputs.command }}'}
+        run: python -m lab.live "$CMD"
+      - name: Trade
+        id: trade
+        run: python -m lab.live
+        continue-on-error: true
+      - name: Save the record (every run is also a backup)
+        run: |
+          git config user.name "paper-trader"; git config user.email "paper-trader@users.noreply.github.com"
+          git add -A state site/data; [ ! -f STOP ] || git add STOP; git ls-files --deleted -z | xargs -0 -r git rm -q --cached
+          git commit -qm "Paper run $(date -u +%F' '%H:%M)" || true; git push
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - uses: actions/deploy-pages@v4
+      - name: Heartbeat (optional outside monitor)
+        if: steps.trade.outcome == 'success' && env.URL != ''
+        env: {URL: '${{ secrets.HEARTBEAT_URL }}'}
+        run: curl -fsS -m 15 --retry 3 "$URL" > /dev/null
+      - name: Fail loudly so GitHub sends an email
+        if: steps.trade.outcome == 'failure'
+        run: exit 1

@@ -1,0 +1,21 @@
+name: Weekly research
+on:
+  schedule: [{cron: '29 6 * * 6'}]
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: {group: lab, cancel-in-progress: false}
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install -r requirements.txt
+      - name: Safety tests must pass before any model change
+        run: python -c "from lab import data as D; D.fetch(list(D.NAMES))" && python tests/test_core.py --hand && python tests/test_core.py --peek && python tests/test_live.py && python tests/test_explain.py
+      - run: python -m lab.research
+      - run: |
+          git config user.name "paper-trader"; git config user.email "paper-trader@users.noreply.github.com"
+          git add -A state; git commit -qm "Weekly research $(date -u +%F)" || true; git push
