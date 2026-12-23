@@ -9,16 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       command: {description: 'run, stop (emergency) or resume', default: run, type: choice, options: [run, stop, resume]}
-permissions: {contents: write, pages: write, id-token: write}
+permissions: {contents: read}
 concurrency: {group: lab, cancel-in-progress: false}
 jobs:
   trade:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: {name: github-pages}
+    permissions: {contents: write}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: '3.13'}
       - run: pip install -r requirements.txt
       - name: Emergency stop or resume
@@ -34,9 +34,8 @@ jobs:
           git config user.name "paper-trader"; git config user.email "paper-trader@users.noreply.github.com"
           git add -A state site/data; [ ! -f STOP ] || git add STOP; git ls-files --deleted -z | xargs -0 -r git rm -q --cached
           git commit -qm "Paper run $(date -u +%F' '%H:%M)" || true; git push
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: {path: site}
-      - uses: actions/deploy-pages@v4
       - name: Heartbeat (optional outside monitor)
         if: steps.trade.outcome == 'success' && env.URL != ''
         env: {URL: '${{ secrets.HEARTBEAT_URL }}'}
@@ -44,3 +43,13 @@ jobs:
       - name: Fail loudly so GitHub sends an email
         if: steps.trade.outcome == 'failure'
         run: exit 1
+  page:                # its own job: the page file is not always ready the moment it is uploaded
+    needs: trade
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {pages: write, id-token: write, actions: read}
+    environment: {name: github-pages, url: '${{ steps.d.outputs.page_url }}'}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v5

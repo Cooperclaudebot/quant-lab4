@@ -1,9 +1,11 @@
 # Quant Research Lab 4.0
 Paper trading only. There is no broker connection and no key anywhere in this folder.
 
-## Status on 2026-12-23
-**Works on this Mac:** data, 30 rules (28 algorithms, 2 benchmarks), validation, weekly research, paper trader, 14-section dashboard.
-**Not running on its own yet:** nothing here is scheduled. The cloud files are written and their Python steps were rehearsed in a clean copy, but they have never run on GitHub.
+## Where it runs
+GitHub runs it on a schedule: https://github.com/Cooperclaudebot/quant-lab4/actions
+Dashboard: https://cooperclaudebot.github.io/quant-lab4/
+**GitHub holds the real record.** Before using this folder, run `git pull`. Do not run `lab.live` here as well, or the two records will disagree.
+For an emergency stop, open Actions → Paper trader → Run workflow and choose `stop`.
 
 ## Commands (run inside this folder)
 | What | Command |
@@ -32,7 +34,7 @@ Weekly variations are screened only. One marked "worth a full study" has to be a
 - Futures are scanned, not traded.
 - The analyst follows fixed rules. It is not a language model.
 
-## Moving it to the cloud (GitHub)
+## How it was set up on GitHub
 1. A GitHub account, and a new repository holding this folder's contents. Public repositories get free standard runners. A public one also shows the code and paper results to anyone.
 2. Settings → Pages → Source: GitHub Actions.
 3. Actions tab → Paper trader → Run workflow. Check that it goes green.
